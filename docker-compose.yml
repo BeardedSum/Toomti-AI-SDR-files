@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: toomti-postgres
+    environment:
+      POSTGRES_USER: toomti
+      POSTGRES_PASSWORD: toomti_dev_password
+      POSTGRES_DB: toomti_sdr
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U toomti -d toomti_sdr']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: toomti-redis
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  twenty:
+    image: twentycrm/twenty:latest
+    container_name: toomti-twenty
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SERVER_URL: http://localhost:3001
+      FRONT_BASE_URL: http://localhost:3001
+      PG_DATABASE_URL: postgresql://toomti:toomti_dev_password@postgres:5432/twenty
+      REDIS_URL: redis://redis:6379
+      STORAGE_TYPE: local
+      STORAGE_LOCAL_PATH: .local-storage
+    ports:
+      - '3001:3000'
+    volumes:
+      - twenty_storage:/app/.local-storage
+
+volumes:
+  postgres_data:
+  redis_data:
+  twenty_storage:
